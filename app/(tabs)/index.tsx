@@ -1,98 +1,210 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  FlatList,
+  StyleSheet,
+  Alert,
+  Keyboard,
+  TouchableWithoutFeedback,
+  Platform,
+} from 'react-native';
+import CartItem from './CartItem';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+type Product = {
+  id: string;
+  name: string;
+  price: number;
+};
 
-export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
+export default function App() {
+  const [productName, setProductName] = useState<string>('');
+  const [productPrice, setProductPrice] = useState<string>('');
+  const [cartItems, setCartItems] = useState<Product[]>([]);
+
+  const addItem = () => {
+    const trimmedName = productName.trim();
+    const parsedPrice = parseFloat(productPrice);
+
+    if (trimmedName === '' || productPrice.trim() === '') {
+      Alert.alert('Fout', 'Vul een productnaam en prijs in.');
+      return;
+    }
+
+    if (isNaN(parsedPrice) || parsedPrice <= 0) {
+      Alert.alert('Fout', 'Voer een geldige prijs in groter dan 0.');
+      return;
+    }
+
+    const newItem: Product = {
+      id: Date.now().toString(),
+      name: trimmedName,
+      price: parsedPrice,
+    };
+
+    setCartItems((prevItems) => [...prevItems, newItem]);
+    setProductName('');
+    setProductPrice('');
+    Keyboard.dismiss();
+  };
+
+  const removeItem = (id: string) => {
+    setCartItems((prevItems) => prevItems.filter((item) => item.id !== id));
+  };
+
+  const totalPrice = cartItems.reduce((total, item) => total + item.price, 0);
+
+  const content = (
+    <View style={styles.container}>
+      <Text style={styles.title}>Shopping Cart App</Text>
+
+      <View style={styles.card}>
+        <Text style={styles.label}>Productnaam</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Bijv. Laptop"
+          placeholderTextColor="#000000"
+          value={productName}
+          onChangeText={setProductName}
         />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+        <Text style={styles.label}>Prijs</Text>
+        <TextInput
+          style={styles.input}
+          placeholder="Bijv. 999.99"
+          placeholderTextColor="#000000"
+          keyboardType="numeric"
+          value={productPrice}
+          onChangeText={setProductPrice}
+        />
+
+        <TouchableOpacity style={styles.addButton} onPress={addItem}>
+          <Text style={styles.addButtonText}>Toevoegen aan winkelwagen</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.totalBox}>
+        <Text style={styles.totalLabel}>Totale prijs</Text>
+        <Text style={styles.totalPrice}>€ {totalPrice.toFixed(2)}</Text>
+      </View>
+
+      {cartItems.length === 0 ? (
+        <Text style={styles.emptyText}>Je winkelwagen is nog leeg.</Text>
+      ) : (
+        <FlatList
+          data={cartItems}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <CartItem
+              name={item.name}
+              price={item.price}
+              onRemove={() => removeItem(item.id)}
+            />
+          )}
+          contentContainerStyle={styles.listContainer}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
+    </View>
+  );
+
+  if (Platform.OS === 'web') {
+    return content;
+  }
+
+  return (
+    <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+      {content}
+    </TouchableWithoutFeedback>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    backgroundColor: '#f4f7fb',
+    paddingTop: 60,
+    paddingHorizontal: 20,
   },
-  stepContainer: {
-    gap: 8,
+  title: {
+    fontSize: 30,
+    fontWeight: 'bold',
+    textAlign: 'left',
+    color: '#1e293b',
     marginBottom: 8,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  subtitle: {
+    fontSize: 15,
+    textAlign: 'center',
+    color: '#64748b',
+    marginBottom: 20,
+  },
+  card: {
+    backgroundColor: '#ffffff',
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    marginBottom: 20,
+  },
+  label: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#334155',
+    marginBottom: 8,
+    marginTop: 8,
+  },
+  input: {
+    backgroundColor: '#f8fafc',
+    color: '#000000',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+    marginBottom: 10,
+  },
+  addButton: {
+    backgroundColor: '#2563eb',
+    paddingVertical: 14,
+    borderRadius: 10,
+    alignItems: 'center',
+    marginTop: 10,
+  },
+  addButtonText: {
+    color: '#ffffff',
+    fontSize: 16,
+    fontWeight: 'bold',
+  },
+  totalBox: {
+    backgroundColor: '#eff6ff',
+    borderRadius: 12,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  totalLabel: {
+    fontSize: 15,
+    color: '#475569',
+    marginBottom: 8,
+  },
+  totalPrice: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#1d4ed8',
+  },
+  listContainer: {
+    paddingBottom: 20,
+  },
+  emptyText: {
+    textAlign: 'center',
+    fontSize: 16,
+    color: '#64748b',
+    marginTop: 20,
   },
 });
